@@ -4,6 +4,8 @@ A beginner-friendly, portfolio-ready Python project that translates natural-lang
 
 This version uses a deterministic, rule-based translator (`src/translator.py`) designed so an AI/LLM backend can be swapped in behind the same `translate()` interface later.
 
+**Live Demo:** https://english-sql-assistant.onrender.com (Health check: https://english-sql-assistant.onrender.com/health)
+
 ![English-to-SQL Assistant UI](assets/ui-screenshot.png)
 
 ---
@@ -111,6 +113,8 @@ Then open:
 ---
 
 ## Deploying to Render
+
+Live deployment: https://english-sql-assistant.onrender.com
 
 This repository includes a `render.yaml` Blueprint for a Python web service.
 
