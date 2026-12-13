@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English-to-SQL Assistant</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --error-bg: #fef2f2;
+      --error-border: #fecaca;
+      --error-text: #991b1b;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    form {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 0.65rem 0.85rem;
+      font-size: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    button {
+      padding: 0.65rem 1.15rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .examples {
+      margin-top: 0.85rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    .examples-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-right: 0.25rem;
+    }
+
+    .chip {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      padding: 0.25rem 0.65rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .chip:hover {
+      background: #dbeafe;
+    }
+
+    .error-box {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+      color: var(--error-text);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+    }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.9rem;
+      margin: 0.5rem 0 0;
+    }
+
+    .meta {
+      margin-top: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.75rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .schema-table {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      background: #f8fafc;
+      font-size: 0.88rem;
+    }
+
+    .schema-table h3 {
+      margin: 0 0 0.4rem;
+      font-size: 0.95rem;
+    }
+
+    .schema-table ul {
+      margin: 0;
+      padding-left: 1.1rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <h1>English-to-SQL Assistant</h1>
+      <p class="subtitle">Rule-based natural language queries over the university SQLite database.</p>
+
+      <form id="query-form">
+        <input
+          id="question-input"
+          type="text"
+          placeholder="e.g. show students with GPA above 3.5"
+          autocomplete="off"
+          required
+        />
+        <button id="submit-btn" type="submit">Ask</button>
+      </form>
+
+      <div class="examples">
+        <span class="examples-label">Try:</span>
+        <button type="button" class="chip">show all students</button>
+        <button type="button" class="chip">show students with GPA above 3.5</button>
+        <button type="button" class="chip">show students with GPA below 3.0</button>
+        <button type="button" class="chip">show students in Information Technology</button>
+        <button type="button" class="chip">show courses in Computer Science</button>
+        <button type="button" class="chip">how many students per department</button>
+        <button type="button" class="chip">show average GPA per department</button>
+      </div>
+    </section>
+
+    <section id="error-section" class="card hidden">
+      <div id="error-message" class="error-box"></div>
+    </section>
+
+    <section id="result-section" class="card hidden">
+      <strong>Generated SQL</strong>
+      <pre id="sql-output"></pre>
+      <div id="params-output" class="meta"></div>
+      <div id="row-count" class="meta"></div>
+      <div id="table-container" class="table-wrap"></div>
+    </section>
+
+    <section class="card">
+      <strong>Database Schema</strong>
+      <div id="schema-grid" class="schema-grid">Loading schema...</div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("query-form");
+    const input = document.getElementById("question-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const errorSection = document.getElementById("error-section");
+    const errorMessage = document.getElementById("error-message");
+    const resultSection = document.getElementById("result-section");
+    const sqlOutput = document.getElementById("sql-output");
+    const paramsOutput = document.getElementById("params-output");
+    const rowCount = document.getElementById("row-count");
+    const tableContainer = document.getElementById("table-container");
+    const schemaGrid = document.getElementById("schema-grid");
+
+    function showError(message) {
+      resultSection.classList.add("hidden");
+      errorSection.classList.remove("hidden");
+      errorMessage.textContent = message;
+    }
+
+    function renderTable(columns, rows) {
+      tableContainer.innerHTML = "";
+      if (!columns || columns.length === 0) {
+        return;
+      }
+
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headerRow = document.createElement("tr");
+      for (const col of columns) {
+        const th = document.createElement("th");
+        th.textContent = col;
+        headerRow.appendChild(th);
+      }
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      if (rows.length === 0) {
+        const emptyRow = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = columns.length;
+        td.textContent = "No matching rows.";
+        emptyRow.appendChild(td);
+        tbody.appendChild(emptyRow);
+      } else {
+        for (const row of rows) {
+          const tr = document.createElement("tr");
+          for (const col of columns) {
+            const td = document.createElement("td");
+            const val = row[col];
+            td.textContent = val === null || val === undefined ? "NULL" : String(val);
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+      table.appendChild(tbody);
+      tableContainer.appendChild(table);
+    }
+
+    async function submitQuestion(question) {
+      submitBtn.disabled = true;
+      try {
+        const response = await fetch("/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.supported) {
+          showError(data.error || data.detail || "Request failed.");
+          return;
+        }
+
+        errorSection.classList.add("hidden");
+        resultSection.classList.remove("hidden");
+        sqlOutput.textContent = data.sql;
+        paramsOutput.textContent =
+          data.params && data.params.length > 0
+            ? "Parameters: " + JSON.stringify(data.params)
+            : "Parameters: (none)";
+
+        const countText = `${data.rows.length} row(s) returned`;
+        rowCount.textContent = data.truncated
+          ? `${countText} (limited to ${data.limit} rows)`
+          : countText;
+
+        renderTable(data.columns, data.rows);
+      } catch (err) {
+        showError("Could not reach the API server.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    async function loadSchema() {
+      try {
+        const response = await fetch("/schema");
+        const data = await response.json();
+        schemaGrid.innerHTML = "";
+
+        for (const [tableName, cols] of Object.entries(data.tables || {})) {
+          const box = document.createElement("div");
+          box.className = "schema-table";
+          const title = document.createElement("h3");
+          title.textContent = tableName;
+          box.appendChild(title);
+
+          const list = document.createElement("ul");
+          for (const col of cols) {
+            const li = document.createElement("li");
+            const pkTag = col.primary_key ? " (PK)" : "";
+            li.textContent = `${col.name}: ${col.type}${pkTag}`;
+            list.appendChild(li);
+          }
+          box.appendChild(list);
+          schemaGrid.appendChild(box);
+        }
+      } catch (err) {
+        schemaGrid.textContent = "Could not load schema.";
+      }
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const question = input.value.trim();
+      if (question) {
+        submitQuestion(question);
+      }
+    });
+
+    for (const chip of document.querySelectorAll(".chip")) {
+      chip.addEventListener("click", () => {
+        input.value = chip.textContent;
+        submitQuestion(chip.textContent);
+      });
+    }
+
+    loadSchema();
+  </script>
+</body>
+</html>
