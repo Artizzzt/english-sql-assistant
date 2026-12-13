@@ -70,7 +70,7 @@ Calling `init_db()` (via `python main.py` or automatically when the FastAPI app 
 
 ```powershell
 # 1. Clone the repository and enter the folder
-git clone <your-repo-url>
+git clone https://github.com/Artizzzt/english-sql-assistant.git
 cd english-sql-assistant
 
 # 2. Create and activate a virtual environment
@@ -109,6 +109,16 @@ Then open:
 - **Interactive API Docs (Swagger)**: `http://127.0.0.1:8000/docs`
 
 ---
+
+## Deploying to Render
+
+This repository includes a `render.yaml` Blueprint for a Python web service.
+
+1. Sign in to Render and create a new Blueprint instance from this GitHub repository.
+2. Select the `main` branch and review the service settings from `render.yaml`.
+3. Deploy, then check the generated `onrender.com` URL and its `/health` endpoint.
+
+The service uses the free plan, which may spin down after inactivity and take longer to respond to the first request. Render's filesystem is ephemeral, so the SQLite database is recreated from `sql/schema.sql` and `sql/seed.sql` on startup. This is suitable for the current sample-data, read-only demo. Use a persistent database before adding user data or write features.
 
 ## Supported Example Questions
 
