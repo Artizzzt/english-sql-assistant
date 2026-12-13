@@ -1,7 +1,9 @@
 """Standard-library unittest tests for src.translator."""
 
+import os
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 from src.db import SEED_PATH, SCHEMA_PATH
 from src.translator import translate
@@ -9,6 +11,11 @@ from src.translator import translate
 
 class TestTranslatorSupportedQueries(unittest.TestCase):
     """Tests for all supported question patterns and their SQL parameters."""
+
+    def setUp(self) -> None:
+        env_patch = patch.dict(os.environ, {"GEMINI_API_KEY": ""})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
 
     def test_show_all_students(self) -> None:
         for question in ("show all students", "  List ALL Students? ", "get all students."):
@@ -135,6 +142,11 @@ class TestTranslatorSupportedQueries(unittest.TestCase):
 
 class TestTranslatorRejections(unittest.TestCase):
     """Tests for empty, unsupported, invalid, ambiguous, and write-like inputs."""
+
+    def setUp(self) -> None:
+        env_patch = patch.dict(os.environ, {"GEMINI_API_KEY": ""})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
 
     def test_empty_input(self) -> None:
         for question in ("", "   ", "\t\n"):

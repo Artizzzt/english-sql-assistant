@@ -1,8 +1,15 @@
-"""Rule-based English-to-SQL translator (read-only SELECT queries only)."""
+"""English-to-SQL translator with optional Gemini AI and rule-based fallback."""
 
 from dataclasses import dataclass
 import re
 from typing import Any
+
+from src.ai_translator import (
+    PlanValidationError,
+    build_sql_from_plan,
+    get_gemini_api_key,
+    request_query_plan,
+)
 
 SUPPORTED_EXAMPLES = (
     "show all students",
@@ -104,12 +111,8 @@ def _validate_department(raw_dept: str) -> tuple[str | None, str | None]:
     return dept_name, None
 
 
-def translate(question: str) -> TranslationResult:
-    """Translate a supported English question into (sql, params).
-
-    Returns a TranslationResult with `sql` and `params` on success, or `error`
-    with a clear message if the question is unsupported, ambiguous, or unsafe.
-    """
+def translate_rule_based(question: str) -> TranslationResult:
+    """Translate using deterministic rule-based patterns (read-only SELECT only)."""
     if not isinstance(question, str) or not question.strip():
         return TranslationResult(error=_unsupported_message("Please enter a question."))
 
@@ -197,3 +200,41 @@ def translate(question: str) -> TranslationResult:
     return TranslationResult(
         error=_unsupported_message("Unsupported or ambiguous question.")
     )
+
+
+def translate(question: str) -> TranslationResult:
+    """Translate an English question into parameterized SQL.
+
+    Uses Gemini structured query plans when GEMINI_API_KEY is configured,
+    falling back to the rule-based translator when the key is missing or the
+    AI call fails.
+    """
+    if not isinstance(question, str) or not question.strip():
+        return TranslationResult(error=_unsupported_message("Please enter a question."))
+
+    normalized = _normalize(question)
+    if _WRITE_KEYWORDS_RE.search(normalized):
+        return TranslationResult(
+            error="Write or schema-modifying operations are not supported; only read-only questions are allowed."
+        )
+
+    api_key = get_gemini_api_key()
+    if not api_key:
+        return translate_rule_based(question)
+
+    try:
+        plan = request_query_plan(normalized, api_key)
+    except Exception:
+        return translate_rule_based(question)
+
+    if not plan.supported:
+        return TranslationResult(
+            error=plan.reason or _unsupported_message("Unsupported or ambiguous question.")
+        )
+
+    try:
+        sql, params = build_sql_from_plan(plan)
+    except PlanValidationError as exc:
+        return TranslationResult(error=str(exc))
+
+    return TranslationResult(sql=sql, params=params)

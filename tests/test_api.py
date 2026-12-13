@@ -1,5 +1,6 @@
 """Standard-library unittest tests for the FastAPI endpoints in src.api."""
 
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -15,6 +16,10 @@ class TestFastAPIEndpoints(unittest.TestCase):
     """Endpoint tests using an isolated temporary SQLite database."""
 
     def setUp(self) -> None:
+        env_patch = patch.dict(os.environ, {"GEMINI_API_KEY": ""})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+
         self._temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self._temp_dir.cleanup)
         self.temp_db_path = Path(self._temp_dir.name) / "test_university.db"
