@@ -8,6 +8,7 @@ fixed, parameterized SQL in Python.
 import os
 from pathlib import Path
 from typing import Any, Literal
+import unicodedata
 
 from pydantic import BaseModel, Field
 
@@ -184,13 +185,26 @@ def _resolve_column(raw_col: str, included_tables: set[str]) -> tuple[str, str, 
     return f"{_TABLE_ALIASES[table]}.{col}", table, col
 
 
+def _normalize_operator(operator: str) -> str:
+    """Normalize Unicode, remove combining/format marks, lowercase, and trim."""
+    if not isinstance(operator, str):
+        raise PlanValidationError(f"Disallowed operator: '{operator}'.")
+    normalized = unicodedata.normalize("NFKC", operator)
+    cleaned = "".join(
+        ch
+        for ch in normalized
+        if not unicodedata.category(ch).startswith("M") and unicodedata.category(ch) != "Cf"
+    )
+    return cleaned.strip().lower()
+
+
 def _validate_filter_value(
     table: str, col: str, operator: str, value: str | int | float | None
 ) -> tuple[str, list[Any]]:
     """Validate filter operator and value, returning (sql_fragment, params)."""
     col_type = ALLOWED_SCHEMA[table][col]
     sql_col = f"{_TABLE_ALIASES[table]}.{col}"
-    op = operator.strip().lower()
+    op = _normalize_operator(operator)
 
     if op == "is_null":
         if value is not None:

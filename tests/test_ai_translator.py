@@ -207,6 +207,34 @@ class TestQueryPlanValidation(unittest.TestCase):
         self.assertIn("LOWER(c.title) LIKE LOWER(?)", sql)
         self.assertEqual(params, ("CS204", "%Database%"))
 
+    def test_normalizes_unicode_combining_and_format_marks_in_operator(self) -> None:
+        plan = QueryPlan(
+            supported=True,
+            intent="select",
+            base_table="courses",
+            select_columns=["courses.course_code"],
+            filters=[
+                FilterCondition(column="courses.course_code", operator=" \u0301= ", value="CS204"),
+                FilterCondition(column="courses.title", operator="\u200bCONTAINS\ufeff", value="Database"),
+            ],
+        )
+        sql, params = build_sql_from_plan(plan)
+        self.assertIn("LOWER(c.course_code) = LOWER(?)", sql)
+        self.assertIn("LOWER(c.title) LIKE LOWER(?)", sql)
+        self.assertEqual(params, ("CS204", "%Database%"))
+
+        for bad_op in ("\u0301REGEXP\u200b", "=="):
+            with self.subTest(bad_op=repr(bad_op)):
+                bad_plan = QueryPlan(
+                    supported=True,
+                    intent="select",
+                    base_table="courses",
+                    select_columns=["courses.course_code"],
+                    filters=[FilterCondition(column="courses.course_code", operator=bad_op, value="CS204")],
+                )
+                with self.assertRaises(PlanValidationError):
+                    build_sql_from_plan(bad_plan)
+
     def test_rejects_out_of_range_gpa(self) -> None:
         bad_plan = QueryPlan(
             supported=True,
