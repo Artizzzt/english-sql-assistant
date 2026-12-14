@@ -99,7 +99,7 @@ Rules:
 3. Use qualified "table.column" names in select_columns, group_by, agg_column, filters, and order_by.
 4. For intent="select", list the columns to return in select_columns.
 5. For intent="count" or intent="avg", set agg_column (e.g. "students.student_id" or "students.gpa") and put grouping columns (if any) in group_by. When ordering by an aggregate, use "total_count" (for count) or "avg_value" (for avg).
-6. For string equality/contains filters, use operator "=" or "contains". For missing/present grades, use "is_null" or "is_not_null" with value=null.
+6. For string equality/contains filters, use exact operator "=" or "contains" (allowed operators: "=", "!=", ">", ">=", "<", "<=", "contains", "is_null", "is_not_null", with no extra spaces). For missing/present grades, use "is_null" or "is_not_null" with value=null.
 """
 
 
@@ -190,13 +190,14 @@ def _validate_filter_value(
     """Validate filter operator and value, returning (sql_fragment, params)."""
     col_type = ALLOWED_SCHEMA[table][col]
     sql_col = f"{_TABLE_ALIASES[table]}.{col}"
+    op = operator.strip().lower()
 
-    if operator == "is_null":
+    if op == "is_null":
         if value is not None:
             raise PlanValidationError("is_null filter must not include a value.")
         return f"{sql_col} IS NULL", []
 
-    if operator == "is_not_null":
+    if op == "is_not_null":
         if value is not None:
             raise PlanValidationError("is_not_null filter must not include a value.")
         return f"{sql_col} IS NOT NULL", []
@@ -204,18 +205,18 @@ def _validate_filter_value(
     if value is None:
         raise PlanValidationError(f"Filter on '{table}.{col}' requires a value.")
 
-    if operator == "contains":
+    if op == "contains":
         if col_type != "str" or not isinstance(value, str) or not value.strip():
             raise PlanValidationError(f"'contains' requires a non-empty string on '{table}.{col}'.")
         return f"LOWER({sql_col}) LIKE LOWER(?)", [f"%{value.strip()}%"]
 
-    if operator not in _COMPARISON_SQL_OPS:
+    if op not in _COMPARISON_SQL_OPS:
         raise PlanValidationError(f"Disallowed operator: '{operator}'.")
 
-    sql_op = _COMPARISON_SQL_OPS[operator]
+    sql_op = _COMPARISON_SQL_OPS[op]
 
     if col_type == "str":
-        if operator not in {"=", "!="} or not isinstance(value, str) or not value.strip():
+        if op not in {"=", "!="} or not isinstance(value, str) or not value.strip():
             raise PlanValidationError(f"Invalid string comparison on '{table}.{col}'.")
         return f"LOWER({sql_col}) {sql_op} LOWER(?)", [value.strip()]
 
@@ -244,17 +245,19 @@ def build_sql_from_plan(plan: QueryPlan) -> tuple[str, tuple[Any, ...]]:
     if not plan.supported:
         raise PlanValidationError(plan.reason or "Unsupported or ambiguous question.")
 
-    if not plan.base_table or plan.base_table not in ALLOWED_SCHEMA:
+    base_table = (plan.base_table or "").strip()
+    if not base_table or base_table not in ALLOWED_SCHEMA:
         raise PlanValidationError(f"Disallowed base table: '{plan.base_table}'.")
 
-    included_order: list[str] = [plan.base_table]
-    included_set: set[str] = {plan.base_table}
+    included_order: list[str] = [base_table]
+    included_set: set[str] = {base_table}
     join_keyword = "LEFT JOIN" if plan.intent in {"count", "avg"} else "JOIN"
     join_lines: list[str] = []
 
-    for join_table in plan.join_tables:
+    for raw_join in plan.join_tables:
+        join_table = raw_join.strip()
         if join_table not in ALLOWED_SCHEMA:
-            raise PlanValidationError(f"Disallowed join table: '{join_table}'.")
+            raise PlanValidationError(f"Disallowed join table: '{raw_join}'.")
         if join_table in included_set:
             continue
 
@@ -322,10 +325,10 @@ def build_sql_from_plan(plan: QueryPlan) -> tuple[str, tuple[Any, ...]]:
             sql_col, _, _ = _resolve_column(item.column, included_set)
             order_exprs.append(f"{sql_col} {direction}")
 
-    base_alias = _TABLE_ALIASES[plan.base_table]
+    base_alias = _TABLE_ALIASES[base_table]
     sql_parts = [
         f"SELECT {', '.join(select_exprs)}",
-        f"FROM {plan.base_table} {base_alias}",
+        f"FROM {base_table} {base_alias}",
         *join_lines,
     ]
     if where_clauses:

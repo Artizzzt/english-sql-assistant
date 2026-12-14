@@ -191,6 +191,22 @@ class TestQueryPlanValidation(unittest.TestCase):
         with self.assertRaises(PlanValidationError):
             build_sql_from_plan(bad_plan)
 
+    def test_normalizes_whitespace_and_case_in_operator(self) -> None:
+        plan = QueryPlan(
+            supported=True,
+            intent="select",
+            base_table="courses",
+            select_columns=["courses.course_code", "courses.title"],
+            filters=[
+                FilterCondition(column="courses.course_code", operator=" = ", value="CS204"),
+                FilterCondition(column="courses.title", operator=" CONTAINS ", value="Database"),
+            ],
+        )
+        sql, params = build_sql_from_plan(plan)
+        self.assertIn("LOWER(c.course_code) = LOWER(?)", sql)
+        self.assertIn("LOWER(c.title) LIKE LOWER(?)", sql)
+        self.assertEqual(params, ("CS204", "%Database%"))
+
     def test_rejects_out_of_range_gpa(self) -> None:
         bad_plan = QueryPlan(
             supported=True,
